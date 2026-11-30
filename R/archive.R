@@ -1,27 +1,14 @@
 
+#' @title lobster.archive
+#' @import shiny shinyjs sortable DBI ROracle shinyWidgets dplyr
+#' @description GUI for archiving and retrieving lobster pdf files to/from chosen directory with associated data tags
+#' @export
 
-lobster_archive <- function() {
+lobster.archive <- function() {
 
   # ============================================================
-  # 1. PACKAGES AND ORACLE CONNECTION
+  # 1. ORACLE CONNECTION
   # ============================================================
-
-  required_packages <- c(
-    "shiny", "shinyjs",
-    "sortable", "DBI", "ROracle", "shinyWidgets", "dplyr"
-  )
-
-  missing_packages <- required_packages[
-    !vapply(required_packages, requireNamespace,
-            logical(1), quietly = TRUE)
-  ]
-
-  if (length(missing_packages)) {
-    stop(
-      "Please install the following packages: ",
-      paste(missing_packages, collapse = ", ")
-    )
-  }
 
   # Retrieve credentials from R objects, or environment variables
   get_credential <- function(name) {
@@ -203,7 +190,7 @@ lobster_archive <- function() {
       stop("Oracle tag names must be 30 bytes or fewer.")
     }
 
-    if (tag_name %in% get_columns()) {
+    if (tag_name %in% get_columns(arch_table)) {
       stop("This tag already exists.")
     }
 
@@ -284,6 +271,81 @@ lobster_archive <- function() {
   "))
 
     ),
+
+    ## adjust functioanlity of specific keys for best user experience
+    ##########################################################################
+    ## so Enter produces a Tab effect (good for number pad data entry)
+    tags$script(HTML("
+  document.addEventListener('keydown', function(e) {
+    // Check if Enter was pressed
+    if (e.key === 'Enter') {
+      e.preventDefault();  // Prevent default Enter action
+
+      // Find all focusable elements
+      let focusable = Array.prototype.filter.call(
+        document.querySelectorAll('input, select, textarea, button, [tabindex]'),
+        function(el) {
+          return el.tabIndex >= 0 && !el.disabled && el.offsetParent !== null;
+        }
+      );
+
+      let index = focusable.indexOf(document.activeElement);
+      if (index > -1 && index + 1 < focusable.length) {
+        let next = focusable[index + 1];
+        next.focus();
+
+        // If it's a text input or textarea, select its contents (like Tab does)
+        if (next.tagName === 'INPUT' || next.tagName === 'TEXTAREA') {
+          next.select();
+        }
+      }
+    }
+  });
+")),
+
+    ## so Esc produces undo effect like Ctrl+z
+    tags$script(HTML("
+    document.addEventListener('keydown', function(e) {
+      // Map Esc to Undo
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        document.execCommand('undo');
+      }
+    });
+  ")),
+
+    ### allow arrow key navigation of fields
+    tags$script(HTML("
+    document.addEventListener('keydown', function(e) {
+
+      // only react when focused on an input control
+      const inputs = Array.from(
+        document.querySelectorAll(
+          'input, select, textarea'
+        )
+      ).filter(el => !el.disabled && el.offsetParent !== null);
+
+      const current = document.activeElement;
+      const idx = inputs.indexOf(current);
+
+      if (idx === -1) return;
+
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (idx < inputs.length - 1) {
+          inputs[idx + 1].focus();
+        }
+      }
+
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (idx > 0) {
+          inputs[idx - 1].focus();
+        }
+      }
+    });
+    ")),
+
 
     shiny::sidebarLayout(
 
@@ -366,7 +428,7 @@ lobster_archive <- function() {
 
             shiny::uiOutput("file_buckets"),
 
-            shiny::uiOutput("duplicate_warning"),
+           # shiny::uiOutput("duplicate_warning"),
 
             shiny::hr(),
 
@@ -435,7 +497,7 @@ lobster_archive <- function() {
                 shiny::br(),
 
                 shiny::actionButton(
-                  "create_tag",
+                  "new_tag_button",
                   "Create Data Type"
                 )
               )
@@ -538,7 +600,7 @@ lobster_archive <- function() {
           )
         ),
 
-        width = 9
+        width = 11
       )
     )
   )
@@ -839,12 +901,14 @@ lobster_archive <- function() {
             sortable::add_rank_list(
               text = "Available Files",
               labels = available_files(),
-              input_id = "available"
+              input_id = "available",
+              options = sortable::sortable_options(animation = 0)
             ),
             sortable::add_rank_list(
               text = "Selected Files",
               labels = character(0),
-              input_id = "selected"
+              input_id = "selected",
+              options = sortable::sortable_options(animation = 0)
             )
           )
         ),
@@ -868,6 +932,7 @@ lobster_archive <- function() {
     # Duplicate detection
     # ----------------------------------------------------------
 
+    ### duplicate detection for selected files is just a redundancy in case a file already existing in Oracle somehow gets through
     duplicate_files <- shiny::reactive({
 
       selected <- input$selected
@@ -883,43 +948,43 @@ lobster_archive <- function() {
       selected[selected %in% existing]
 
     })
-
-
-    output$duplicate_warning <- shiny::renderUI({
-
-      duplicates <- duplicate_files()
-
-      if (length(duplicates)) {
-
-        shiny::div(
-
-          class = "alert alert-warning",
-
-          shiny::strong("Warning: Existing files detected!"),
-
-          shiny::p(
-            "The following files already exist in ",
-            "the Oracle archive:"
-          ),
-
-          shiny::tags$ul(
-            lapply(duplicates, shiny::tags$li)
-          ),
-
-          shiny::p(
-            "These files will not be inserted again."
-          )
-        )
-
-      } else {
-
-        shiny::div(
-          class = "alert alert-success",
-          "No duplicate files detected."
-        )
-
-      }
-    })
+    #
+    #
+    # output$duplicate_warning <- shiny::renderUI({
+    #
+    #   duplicates <- duplicate_files()
+    #
+    #   if (length(duplicates)) {
+    #
+    #     shiny::div(
+    #
+    #       class = "alert alert-warning",
+    #
+    #       shiny::strong("Warning: Existing files detected!"),
+    #
+    #       shiny::p(
+    #         "The following files already exist in ",
+    #         "the Oracle archive:"
+    #       ),
+    #
+    #       shiny::tags$ul(
+    #         lapply(duplicates, shiny::tags$li)
+    #       ),
+    #
+    #       shiny::p(
+    #         "These files will not be inserted again."
+    #       )
+    #     )
+    #
+    #   } else {
+    #
+    #     shiny::div(
+    #       class = "alert alert-success",
+    #       "No duplicate files detected."
+    #     )
+    #
+    #   }
+    # })
 
 
     # ----------------------------------------------------------
@@ -985,7 +1050,7 @@ lobster_archive <- function() {
     # Create a new tag
     # ----------------------------------------------------------
 
-    shiny::observeEvent(input$create_tag, {
+    shiny::observeEvent(input$new_tag_button, {
 
       shiny::req(input$new_tag)
 
@@ -1302,7 +1367,8 @@ lobster_archive <- function() {
       file.names <- search_table(port.dat, input$s_port_code, "PORT_CODE", file.names)
       file.names <- search_table(province.dat, input$s_province, "PROV", file.names)
 
-        data <- data |> filter(URI %in% file.names)
+     # require(dplyr)
+        data <- data %>% filter(URI %in% file.names)
 
 
       # Store results, even if there are zero rows
