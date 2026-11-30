@@ -275,33 +275,33 @@ lobster.archive <- function() {
     ## adjust functioanlity of specific keys for best user experience
     ##########################################################################
     ## so Enter produces a Tab effect (good for number pad data entry)
-    tags$script(HTML("
-  document.addEventListener('keydown', function(e) {
-    // Check if Enter was pressed
-    if (e.key === 'Enter') {
-      e.preventDefault();  // Prevent default Enter action
-
-      // Find all focusable elements
-      let focusable = Array.prototype.filter.call(
-        document.querySelectorAll('input, select, textarea, button, [tabindex]'),
-        function(el) {
-          return el.tabIndex >= 0 && !el.disabled && el.offsetParent !== null;
-        }
-      );
-
-      let index = focusable.indexOf(document.activeElement);
-      if (index > -1 && index + 1 < focusable.length) {
-        let next = focusable[index + 1];
-        next.focus();
-
-        // If it's a text input or textarea, select its contents (like Tab does)
-        if (next.tagName === 'INPUT' || next.tagName === 'TEXTAREA') {
-          next.select();
-        }
-      }
-    }
-  });
-")),
+#     tags$script(HTML("
+#   document.addEventListener('keydown', function(e) {
+#     // Check if Enter was pressed
+#     if (e.key === 'Enter') {
+#       e.preventDefault();  // Prevent default Enter action
+#
+#       // Find all focusable elements
+#       let focusable = Array.prototype.filter.call(
+#         document.querySelectorAll('input, select, textarea, button, [tabindex]'),
+#         function(el) {
+#           return el.tabIndex >= 0 && !el.disabled && el.offsetParent !== null;
+#         }
+#       );
+#
+#       let index = focusable.indexOf(document.activeElement);
+#       if (index > -1 && index + 1 < focusable.length) {
+#         let next = focusable[index + 1];
+#         next.focus();
+#
+#         // If it's a text input or textarea, select its contents (like Tab does)
+#         if (next.tagName === 'INPUT' || next.tagName === 'TEXTAREA') {
+#           next.select();
+#         }
+#       }
+#     }
+#   });
+# ")),
 
     ## so Esc produces undo effect like Ctrl+z
     tags$script(HTML("
@@ -633,10 +633,10 @@ lobster.archive <- function() {
     }
 
     tag_columns <- shiny::reactive({
-      setdiff(
+      sort(setdiff(
         names(archive_data()),
         c("URI", "DOCUMENT_NAME", "PAGES")
-      )
+      ))
     })
 
     # ----------------------------------------------------------
@@ -1022,7 +1022,8 @@ lobster.archive <- function() {
     output$selected_tags_summary <- shiny::renderUI({
       selected <- input$archive_tags
       selected <- c(input$document_name, input$pages, input$species, input$year, input$first_name, input$last_name,
-                    input$lfa, input$district, input$statdist, input$community, input$port_name, input$port_code, input$province, selected)
+                    input$lfa, input$district, input$statdist, input$community, input$port_name, input$port_code,
+                    input$province, selected)
 
       selected <- selected[!is.na(selected) & selected != ""]
 
