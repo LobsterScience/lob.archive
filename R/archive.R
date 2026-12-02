@@ -46,6 +46,9 @@ lobster.archive <- function() {
   year_table <- "LOBARCHIVE_YEAR"
   name_table <- "LOBARCHIVE_NAME"
 
+  all_tables <- c(arch_table, species_table, lfa_table, statdist_table, community_table,
+                  port_table, province_table, year_table, name_table)
+
   get_archive <- function(table_name = NULL) {
     DBI::dbGetQuery(
       con,
@@ -58,9 +61,9 @@ lobster.archive <- function() {
   species_lookup <- get_archive("LOBSTER.LOBSTERARCHIVE_SPECIES_LOOKUP")
   port_lookup <- get_archive("LOBSTER.LOBSTERARCHIVE_PORT_LOOKUP")
   district_lookup <- get_archive("LOBSTER.LOBSTERARCHIVE_DISTRICT_LOOKUP")
-  species_names <- c("",sort(unique(paste(species_lookup$COMMON, species_lookup$SPECIES_CODE, sep = ":"))))
-  port.names <- c("",sort(unique(port_lookup$PORT_NAME)))
-  port.codes <- c("",sort(unique(port_lookup$PORT_CODE)))
+
+  species.names <- c("",sort(unique(paste(species_lookup$COMMON, species_lookup$SPECIES_CODE, sep = ":"))))
+  port.names <- c("",sort(unique(paste(port_lookup$PORT_NAME, port_lookup$PORT_CODE, sep = ":"))))
   lfa.codes <- c("", sort(unique(district_lookup$LFA)))
   district.codes <- c("", sort(unique(district_lookup$LOBSTER_DISTRICT)))
   community.codes <- c("",sort(unique(as.numeric(port_lookup$COMMUNITY_CODE[port_lookup$COMMUNITY_CODE != "NA"]))))
@@ -211,7 +214,7 @@ lobster.archive <- function() {
   ###search other databases for values
   search_table <- function(a.dat, a,A, file.names){
     if(!(a %in% c("",NULL,NA))){
-      a.dat <- a.dat %>% filter(.data[[A]] %in% a)
+      a.dat <- a.dat %>% filter(.data[[A]] %in% c(a, gsub(" ","",a)))
       file.names <- file.names[file.names %in% unique(a.dat$URI)]
     }
     return(file.names)
@@ -268,6 +271,15 @@ lobster.archive <- function() {
   .selected-tags-summary {
     white-space: pre-line;
   }
+
+      #delete_records + .selectize-control .selectize-input {
+      border: 1px solid #dc3545 !important;
+    }
+
+    #delete_records + .selectize-control .selectize-input.focus {
+      border-color: #dc3545 !important;
+      box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25) !important;
+    }
   "))
 
     ),
@@ -445,7 +457,7 @@ lobster.archive <- function() {
 
               shiny::column(1, shiny::numericInput("pages","#Pages:", value = NA, min = 1, step = 1)),
 
-              shiny::column(2, shiny::selectInput("species","Species:", choices = species_names)),
+              shiny::column(2, shiny::selectInput("species","Species:", choices = species.names)),
 
               shiny::column(1, shiny::textInput("year","Year:")),
 
@@ -461,8 +473,7 @@ lobster.archive <- function() {
               shiny::column(1, shiny::selectInput("district","District:", choices = district.codes)),
               shiny::column(1, shiny::selectInput("statdist","Stat District:", choices = statdist.codes)),
               shiny::column(1, shiny::selectInput("community","Community:", choices = community.codes)),
-              shiny::column(1, shiny::selectInput("port_name","Port:", choices = port.names)),
-              shiny::column(1, shiny::selectInput("port_code","Port Code:", choices = port.codes)),
+              shiny::column(2, shiny::selectInput("port_name","Port:", choices = port.names)),
               shiny::column(1, shiny::selectInput("province","Province:", choices = province.codes))
 
             ),
@@ -538,7 +549,7 @@ lobster.archive <- function() {
 
               shiny::column(1, shiny::numericInput("s_pages","#Pages:", value = NA, min = 1, step = 1)),
 
-              shiny::column(2, shiny::selectInput("s_species","Species:", choices = species_names)),
+              shiny::column(2, shiny::selectInput("s_species","Species:", choices = species.names)),
 
               shiny::column(1, shiny::textInput("s_year","Year:")),
 
@@ -555,7 +566,6 @@ lobster.archive <- function() {
               shiny::column(1, shiny::selectInput("s_statdist","Stat District:", choices = statdist.codes)),
               shiny::column(1, shiny::selectInput("s_community","Community:", choices = community.codes)),
               shiny::column(1, shiny::selectInput("s_port_name","Port:", choices = port.names)),
-              shiny::column(1, shiny::selectInput("s_port_code","Port Code:", choices = port.codes)),
               shiny::column(1, shiny::selectInput("s_province","Province:", choices = province.codes))
             ),
 
@@ -580,6 +590,11 @@ lobster.archive <- function() {
 
             shiny::hr(),
 
+            fluidRow(
+
+              ### Export selected files
+              shiny::column(
+                3,
             shiny::h4("Export Selected Documents"),
 
             shiny::selectizeInput(
@@ -596,7 +611,35 @@ lobster.archive <- function() {
             ),
 
             shiny::textOutput("export_status")
+              ),
 
+            #### delete selected Oracle records
+
+            shiny::column(
+              3,
+
+              shiny::h4(
+                "Remove Selected Records",
+                style = "color: #dc3545; font-weight: bold;"
+              ),
+
+              shiny::selectizeInput(
+                "delete_records",
+                "Choose Documents for which to Delete All Oracle Records:",
+                choices = NULL,
+                multiple = TRUE
+              ),
+
+              shiny::actionButton(
+                "delete_records_button",
+                "Delete Selected Records",
+                class = "btn btn-danger"
+              ),
+
+              shiny::textOutput("delete_status")
+            )
+
+            ) ### fluid row
           )
         ),
 
@@ -1163,9 +1206,9 @@ lobster.archive <- function() {
             table_name = species_table,
             uri = paste0("L:/", file),
             A = "SPECIES_NAME",
-            a = input$species,
+            a = gsub(" ", "", input$species),
             B = "SPECIES_CODE",
-            b = paste(rev(strsplit(input$species, ":", fixed = TRUE)[[1]]), collapse = ":")
+            b = gsub(" ", "", paste(rev(strsplit(input$species, ":", fixed = TRUE)[[1]]), collapse = ":"))
           )
 
           insert_other_record(
@@ -1212,9 +1255,9 @@ lobster.archive <- function() {
             table_name = port_table,
             uri = paste0("L:/", file),
             A = "PORT_NAME",
-            a = input$port_name,
+            a = gsub(" ", "", input$port_name),
             B = "PORT_CODE",
-            b = input$port_code
+            b = gsub(" ", "", paste(rev(strsplit(input$port_name, ":", fixed = TRUE)[[1]]), collapse = ":"))
           )
 
           insert_other_record(
@@ -1272,7 +1315,6 @@ lobster.archive <- function() {
         updateSelectInput(session, "statdist", selected = "")
         updateSelectInput(session, "community", selected = "")
         updateSelectInput(session, "port_name", selected = "")
-        updateSelectInput(session, "port_code", selected = "")
         updateSelectInput(session, "province", selected = "")
       })
     })
@@ -1365,7 +1407,6 @@ lobster.archive <- function() {
       file.names <- search_table(statdist.dat, input$s_statdist, "STATDIST", file.names)
       file.names <- search_table(community.dat, input$s_community, "COMMUNITY_CODE", file.names)
       file.names <- search_table(port.dat, input$s_port_name, "PORT_NAME", file.names)
-      file.names <- search_table(port.dat, input$s_port_code, "PORT_CODE", file.names)
       file.names <- search_table(province.dat, input$s_province, "PROV", file.names)
 
      # require(dplyr)
@@ -1375,7 +1416,7 @@ lobster.archive <- function() {
       # Store results, even if there are zero rows
       search_data(data)
 
-      # Update export choices
+      # Update export and delete choices
       if (nrow(data) > 0) {
 
         filenames <- basename(gsub(
@@ -1402,6 +1443,14 @@ lobster.archive <- function() {
       shiny::updateSelectizeInput(
         session,
         "export_files",
+        choices = choices,
+        selected = character(0),
+        server = TRUE
+      )
+
+      shiny::updateSelectizeInput(
+        session,
+        "delete_records",
         choices = choices,
         selected = character(0),
         server = TRUE
@@ -1441,9 +1490,6 @@ lobster.archive <- function() {
       ), drop = FALSE]
 
     })
-
-
-
 
 
 
@@ -1514,6 +1560,168 @@ lobster.archive <- function() {
       })
 
     })
+
+
+
+
+    # ----------------------------------------------------------
+    # Delete selected Files
+    # ----------------------------------------------------------
+
+    shiny::observeEvent(input$delete_records_button, {
+
+      shiny::req(input$delete_records)
+
+      selected <- input$delete_records
+
+      # Construct SQL URI list
+      uri_list <- paste(
+        DBI::dbQuoteString(con, selected),
+        collapse = ", "
+      )
+
+      # --------------------------------------------------------
+      # 1. Check that all selected records exist
+      # --------------------------------------------------------
+
+      existing <- DBI::dbGetQuery(
+        con,
+        paste0(
+          "SELECT URI FROM ", arch_table,
+          " WHERE URI IN (", uri_list, ")"
+        )
+      )
+
+      missing <- setdiff(selected, existing$URI)
+
+      if (length(missing) > 0) {
+
+        shiny::showNotification(
+          paste(
+            "Some records could not be found:",
+            paste(missing, collapse = ", ")
+          ),
+          type = "error",
+          duration = NULL
+        )
+
+        return()
+      }
+
+      # --------------------------------------------------------
+      # 2. Delete records from all tables and commit
+      # --------------------------------------------------------
+
+      delete_success <- tryCatch({
+
+        for (tbl in unique(all_tables)) {
+
+          rows_deleted <- DBI::dbExecute(
+            con,
+            paste0(
+              "DELETE FROM ", tbl,
+              " WHERE URI IN (", uri_list, ")"
+            )
+          )
+
+          message(tbl, ": ", rows_deleted, " rows deleted")
+        }
+
+        # Commit changes to Oracle
+        DBI::dbCommit(con)
+
+        TRUE
+
+      }, error = function(e) {
+
+        # Roll back any uncommitted deletions
+        try(DBI::dbRollback(con), silent = TRUE)
+
+        shiny::showNotification(
+          paste("Deletion failed:", conditionMessage(e)),
+          type = "error",
+          duration = NULL
+        )
+
+        FALSE
+      })
+
+      if (!delete_success) return()
+
+      # --------------------------------------------------------
+      # 3. Verify deletion from every table
+      # --------------------------------------------------------
+
+      verification <- tryCatch({
+
+        remaining <- lapply(unique(all_tables), function(tbl) {
+
+          DBI::dbGetQuery(
+            con,
+            paste0(
+              "SELECT URI FROM ", tbl,
+              " WHERE URI IN (", uri_list, ")"
+            )
+          )
+
+        })
+
+        names(remaining) <- unique(all_tables)
+
+        remaining
+
+      }, error = function(e) {
+
+        shiny::showNotification(
+          paste(
+            "Deletion was committed, but verification failed:",
+            conditionMessage(e)
+          ),
+          type = "error",
+          duration = NULL
+        )
+
+        NULL
+      })
+
+      if (is.null(verification)) return()
+
+      # --------------------------------------------------------
+      # 4. Report results
+      # --------------------------------------------------------
+
+      not_deleted <- unique(unlist(
+        lapply(verification, function(x) x$URI)
+      ))
+
+      if (length(not_deleted) > 0) {
+
+        shiny::showNotification(
+          paste(
+            "Some records remain in Oracle:",
+            paste(not_deleted, collapse = ", ")
+          ),
+          type = "error",
+          duration = NULL
+        )
+
+      } else {
+
+        output$delete_status <- shiny::renderText({
+          paste(length(selected), "records successfully deleted.")
+        })
+
+        shiny::showNotification(
+          paste(length(selected), "records successfully deleted."),
+          type = "message",
+          duration = 5
+        )
+
+      }
+
+    })
+
+
 
 
     # ----------------------------------------------------------
