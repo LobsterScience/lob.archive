@@ -36,15 +36,15 @@ lobster.archive <- function() {
   # 2. DATABASE HELPERS
   # ============================================================
 
-  arch_table <- "LOBARCHIVE"
-  species_table <- "LOBARCHIVE_SPECIES"
-  lfa_table <- "LOBARCHIVE_LFA"
-  statdist_table <- "LOBARCHIVE_STATDIST"
-  community_table <- "LOBARCHIVE_COMMUNITY"
-  port_table <- "LOBARCHIVE_PORT"
-  province_table <- "LOBARCHIVE_PROVINCE"
-  year_table <- "LOBARCHIVE_YEAR"
-  name_table <- "LOBARCHIVE_NAME"
+  arch_table <- "LOBSTER.LOBSTERARCHIVE"
+  species_table <- "LOBSTER.LOBSTERARCHIVE_SPECIES"
+  lfa_table <- "LOBSTER.LOBSTERARCHIVE_LFA"
+  statdist_table <- "LOBSTER.LOBSTERARCHIVE_STATDIST"
+  community_table <- "LOBSTER.LOBSTERARCHIVE_COMMUNITY"
+  port_table <- "LOBSTER.LOBSTERARCHIVE_PORT"
+  province_table <- "LOBSTER.LOBSTERARCHIVE_PROVINCE"
+  year_table <- "LOBSTER.LOBSTERARCHIVE_YEAR"
+  name_table <- "LOBSTER.LOBSTERARCHIVE_NAME"
 
   all_tables <- c(arch_table, species_table, lfa_table, statdist_table, community_table,
                   port_table, province_table, year_table, name_table)
@@ -366,6 +366,16 @@ lobster.archive <- function() {
       # --------------------------------------------------------
 
       shiny::sidebarPanel(
+
+        tags$style(HTML("
+    #pdf_dir_display {
+      white-space: normal;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+  ")),
+
+        textOutput("pdf_dir_display"),
 
         shiny::h4("Archive Directory"),
 
