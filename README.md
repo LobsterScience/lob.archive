@@ -9,8 +9,7 @@ Dependencies should automatically install.
 Use lobster.archive() to call the main shiny GUI which allows the user to select unarchived documents from the mapped source file directory, and add information / tags to create the Oracle archive record. The app also allows you to search for existing archive records using the same information / tags, and allows you to export selected files or delete their associated archive records.
 
 
-Oracle access is mapped to your credentials by adding the following to your .Rprofile:
-
+#Oracle access is mapped to your credentials by adding the following to your .Rprofile:
 oracle.password = "yourpassword"
 oracle.username = "yourusername"
 oracle.server = "yourserver"
