@@ -10,6 +10,7 @@ Use lobster.archive() to call the main shiny GUI which allows the user to select
 
 
 #Oracle access is mapped to your credentials by adding the following to your .Rprofile:
+
 oracle.password = "yourpassword"      
 oracle.username = "yourusername"      
 oracle.server = "yourserver"    
